@@ -31,9 +31,9 @@ class MainActivity:Activity(){
  private var processingBitmap:Bitmap?=null
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
- private val tile=192
- private val overlap=24
- private val patch=tile+overlap*2
+ private val tile=128
+ private val overlap=0
+ private val patch=128
  private val maxInputSide=768
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
