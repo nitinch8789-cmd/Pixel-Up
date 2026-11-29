@@ -24,6 +24,11 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.9'
+      - name: Bundle offline AI model
+        run: |
+          mkdir -p app/src/main/assets
+          curl -L --fail --retry 3 --connect-timeout 20 -o app/src/main/assets/realesrgan.onnx https://assets.xlab.my/models/RealESRGAN_x4plus.onnx
+          test $(stat -c%s app/src/main/assets/realesrgan.onnx) -gt 1000000
       - name: Build APK
         run: gradle assembleDebug
       - name: Upload APK
