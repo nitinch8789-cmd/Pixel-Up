@@ -31,7 +31,7 @@ class MainActivity:Activity(){
  private var processingBitmap:Bitmap?=null
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
- private val tile=160
+ private val tile=192
  private val overlap=24
  private val patch=tile+overlap*2
  private val maxInputSide=768
@@ -117,7 +117,7 @@ class MainActivity:Activity(){
  }
  private fun process(src:Bitmap,modelFile:File):Bitmap{
   val env=OrtEnvironment.getEnvironment()
-  val opts=OrtSession.SessionOptions().apply{setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1,4))}
+  val opts=OrtSession.SessionOptions().apply{setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1,4));setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT);setMemoryPatternOptimization(true)}
   val session=env.createSession(modelFile.absolutePath,opts)
   try{
    // Preserve aspect ratio and process the entire photo in square tiles.
