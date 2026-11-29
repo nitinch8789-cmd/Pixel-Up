@@ -85,7 +85,7 @@ class MainActivity:Activity(){
   val session=env.createSession(modelFile.absolutePath,opts)
   try{
    // Preserve aspect ratio and process the entire photo in square tiles.
-   val scale=minOf(1f,512f/maxOf(src.width,src.height))
+   val scale=minOf(1f,maxInputSide.toFloat()/maxOf(src.width,src.height))
    val inputBitmap=if(scale<1f)Bitmap.createScaledBitmap(src,(src.width*scale).toInt().coerceAtLeast(1),(src.height*scale).toInt().coerceAtLeast(1),true) else src
    val w=inputBitmap.width; val h=inputBitmap.height
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
