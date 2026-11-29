@@ -23,6 +23,8 @@ class MainActivity:Activity(){
  private lateinit var status:TextView
  private lateinit var enhance:Button
  private lateinit var save:Button
+ private lateinit var compare:Button
+ private var showingOriginal=false
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
@@ -45,23 +47,37 @@ class MainActivity:Activity(){
   enhance=Button(this).apply{text="✦  AI ENHANCE  (4×)";isAllCaps=false;textSize=17f;typeface=Typeface.DEFAULT_BOLD;backgroundTintList=android.content.res.ColorStateList.valueOf(accent);setTextColor(Color.BLACK);setOnClickListener{runEnhance()}}
   root.addView(enhance,LinearLayout.LayoutParams(-1,60).apply{setMargins(0,0,0,10)})
   save=Button(this).apply{text="Save Enhanced Photo";isAllCaps=false;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{saveImage()}}
-  root.addView(save,LinearLayout.LayoutParams(-1,54))
+  root.addView(save,LinearLayout.LayoutParams(-1,54).apply{setMargins(0,0,0,8)})
+  compare=Button(this).apply{text="Compare Original";isAllCaps=false;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{toggleCompare()}}
+  root.addView(compare,LinearLayout.LayoutParams(-1,54))
   setContentView(root)
  }
  private fun pickPhoto(){startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*"},10)}
- override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==10&&resultCode==RESULT_OK){data?.data?.let{uri->try{contentResolver.openInputStream(uri)?.use{source=BitmapFactory.decodeStream(it)};source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;save.isEnabled=false;status.text="Photo ready—tap AI Enhance";enhance.isEnabled=true}catch(e:Exception){status.text="Could not open photo"}}}}
+ override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==10&&resultCode==RESULT_OK){data?.data?.let{uri->try{contentResolver.openInputStream(uri)?.use{source=BitmapFactory.decodeStream(it)};source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;showingOriginal=false;save.isEnabled=false;compare.isEnabled=false;status.text="Photo ready—tap AI Enhance";enhance.isEnabled=true}catch(e:Exception){status.text="Could not open photo"}}}}
  private fun runEnhance(){
   val original=source?:run{status.text="Choose a photo first";return}
   enhance.isEnabled=false;save.isEnabled=false;status.text="Preparing AI model…"
   Thread{
    try{
     val model=File(filesDir,"realesrgan.onnx")
-    if(!model.exists()) URL(modelUrl).openStream().use{input->model.outputStream().use{out->input.copyTo(out)}}
+    if(!model.exists() || model.length()<1_000_000L){
+     statusText("Downloading AI model…")
+     val temp=File(filesDir,"realesrgan.tmp")
+     URL(modelUrl).openStream().use{input->temp.outputStream().use{out->input.copyTo(out)}}
+     if(temp.length()<1_000_000L) throw IllegalStateException("Model download appears incomplete")
+     if(model.exists())model.delete()
+     if(!temp.renameTo(model))throw IllegalStateException("Could not install downloaded model")
+    }
     runOnUiThread{status.text="Running AI enhancement…"}
     val enhanced=process(original,model)
-    runOnUiThread{resultBitmap=enhanced;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;enhance.isEnabled=true}
+    runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true}
    }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";enhance.isEnabled=true}}
   }.start()
+ }
+ private fun statusText(s:String){runOnUiThread{status.text=s}}
+ private fun toggleCompare(){
+  val original=source?:return; val enhanced=resultBitmap?:return
+  showingOriginal=!showingOriginal;preview.setImageBitmap(if(showingOriginal)original else enhanced);compare.text=if(showingOriginal)"Show Enhanced" else "Compare Original";status.text=if(showingOriginal)"Original photo" else "Enhanced photo"
  }
  private fun process(src:Bitmap,modelFile:File):Bitmap{
   val env=OrtEnvironment.getEnvironment()
