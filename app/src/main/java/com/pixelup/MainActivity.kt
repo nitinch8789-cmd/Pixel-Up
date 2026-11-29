@@ -29,6 +29,7 @@ class MainActivity:Activity(){
  private lateinit var progressBar:ProgressBar
  private var showingOriginal=false
  private var busy=false
+ private var processingBitmap:Bitmap?=null
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
@@ -121,6 +122,7 @@ class MainActivity:Activity(){
    val inputBitmap=if(scale<1f)Bitmap.createScaledBitmap(src,(src.width*scale).toInt().coerceAtLeast(1),(src.height*scale).toInt().coerceAtLeast(1),true) else src
    val w=inputBitmap.width; val h=inputBitmap.height
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
+   processingBitmap=out
    val inputName=session.inputNames.iterator().next()
    val totalTiles=((w+tile-1)/tile)*((h+tile-1)/tile)
    var completed=0
@@ -155,8 +157,12 @@ class MainActivity:Activity(){
    }
    statusText("Finishing enhanced image…")
    if(inputBitmap!==src)inputBitmap.recycle()
+   processingBitmap=null
    return out
-  }finally{session.close();opts.close()}
+  }finally{
+   processingBitmap?.let{if(!it.isRecycled)it.recycle()};processingBitmap=null
+   session.close();opts.close()
+  }
  }
  private fun saveImage(){
   val b=resultBitmap?:run{status.text="Enhance a photo first";return}
