@@ -34,7 +34,7 @@ class MainActivity:Activity(){
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
  private val tile=128
- private val overlap=16
+ private val overlap=24
  private val patch=tile+overlap*2
  private val maxInputSide=768
  override fun onCreate(savedInstanceState:Bundle?){
@@ -115,13 +115,14 @@ class MainActivity:Activity(){
  }
  private fun process(src:Bitmap,modelFile:File):Bitmap{
   val env=OrtEnvironment.getEnvironment()
-  val opts=OrtSession.SessionOptions().apply{setIntraOpNumThreads(2)}
+  val opts=OrtSession.SessionOptions().apply{setIntraOpNumThreads(Runtime.getRuntime().availableProcessors().coerceIn(1,4))}
   val session=env.createSession(modelFile.absolutePath,opts)
   try{
    // Preserve aspect ratio and process the entire photo in square tiles.
    val scale=minOf(1f,maxInputSide.toFloat()/maxOf(src.width,src.height))
    val inputBitmap=if(scale<1f)Bitmap.createScaledBitmap(src,(src.width*scale).toInt().coerceAtLeast(1),(src.height*scale).toInt().coerceAtLeast(1),true) else src
    val w=inputBitmap.width; val h=inputBitmap.height
+   if(w.toLong()*h*16L>160_000_000L)throw IllegalStateException("Image is too large to safely create 4× output")
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
    processingBitmap=out
    val inputName=session.inputNames.iterator().next()
@@ -129,7 +130,7 @@ class MainActivity:Activity(){
    var completed=0
    for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
     completed++
-    if(completed==1 || completed%1==0){statusText("Enhancing tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
+    if(completed==1 || completed%1==0){statusText("AI reconstruction: tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
     val buf=FloatBuffer.allocate(3*patch*patch)
     // Add overlapping context around each tile to reduce visible seams.
     for(ch in 0..2) for(py in 0 until patch) for(px in 0 until patch){
