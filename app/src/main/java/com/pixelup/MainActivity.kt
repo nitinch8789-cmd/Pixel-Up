@@ -95,15 +95,15 @@ class MainActivity:Activity(){
      val temp=File(filesDir,"realesrgan.tmp")
      val connection=URL(modelUrl).openConnection().apply{connectTimeout=20000;readTimeout=60000}
      val length=connection.contentLengthLong
-     connection.getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0)progress((count*100/length).toInt())}}}
-     if(temp.length()<1_000_000L) throw IllegalStateException("Model download appears incomplete")
+     connection.getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0){progress((count*100/length).toInt());statusText("Downloading AI model… ${(count/1024/1024)} MB / ${(length/1024/1024)} MB")}}}}
+     if(temp.length()<1_000_000L){temp.delete();throw IllegalStateException("Model download appears incomplete—please retry")}
      if(model.exists())model.delete()
-     if(!temp.renameTo(model))throw IllegalStateException("Could not install downloaded model")
+     if(!temp.renameTo(model)){temp.delete();throw IllegalStateException("Could not install downloaded model—please retry")}
     }
     runOnUiThread{status.text="Running AI enhancement…";progressBar.progress=0}
     val enhanced=process(original,model)
     runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";progressBar.progress=100;save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true;busy=false}
-   }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";progressBar.progress=0;enhance.isEnabled=true;busy=false}}
+   }catch(e:Exception){File(filesDir,"realesrgan.tmp").delete();runOnUiThread{status.text="Enhance failed: ${e.message}";progressBar.progress=0;enhance.isEnabled=true;busy=false}}
   }.start()
  }
  private fun statusText(s:String){runOnUiThread{status.text=s}}
