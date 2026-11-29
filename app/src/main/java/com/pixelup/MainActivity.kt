@@ -91,8 +91,8 @@ class MainActivity:Activity(){
      statusText("Downloading AI model…")
      val temp=File(filesDir,"realesrgan.tmp")
      val connection=URL(modelUrl).openConnection().apply{connectTimeout=20000;readTimeout=60000}
-     val length=contentLengthLong
-     getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0)progress((count*100/length).toInt())}}}
+     val length=connection.contentLengthLong
+     connection.getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0)progress((count*100/length).toInt())}}}
      if(temp.length()<1_000_000L) throw IllegalStateException("Model download appears incomplete")
      if(model.exists())model.delete()
      if(!temp.renameTo(model))throw IllegalStateException("Could not install downloaded model")
