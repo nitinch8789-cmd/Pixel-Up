@@ -13,7 +13,6 @@ import android.widget.*
 import android.view.View
 import android.widget.FrameLayout
 import java.io.File
-import java.net.URL
 import java.nio.FloatBuffer
 import ai.onnxruntime.*
 
@@ -32,8 +31,7 @@ class MainActivity:Activity(){
  private var processingBitmap:Bitmap?=null
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
- private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
- private val tile=128
+ private val tile=160
  private val overlap=24
  private val patch=tile+overlap*2
  private val maxInputSide=768
@@ -98,14 +96,12 @@ class MainActivity:Activity(){
    try{
     val model=File(filesDir,"realesrgan.onnx")
     if(!model.exists() || model.length()<1_000_000L){
-     statusText("Downloading AI model…")
+     statusText("Installing bundled AI model…")
      val temp=File(filesDir,"realesrgan.tmp")
-     val connection=URL(modelUrl).openConnection().apply{connectTimeout=20000;readTimeout=60000}
-     val length=connection.contentLengthLong
-     connection.getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0){progress((count*100/length).toInt());statusText("Downloading AI model… ${(count/1024/1024)} MB / ${(length/1024/1024)} MB")}}}}
-     if(temp.length()<1_000_000L){temp.delete();throw IllegalStateException("Model download appears incomplete—please retry")}
+     assets.open("realesrgan.onnx").use{input->temp.outputStream().use{out->val buf=ByteArray(65536);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;statusText("Installing AI model… "+(count/1024/1024)+" MB")}}}
+     if(temp.length()<1_000_000L){temp.delete();throw IllegalStateException("Bundled model is incomplete")}
      if(model.exists())model.delete()
-     if(!temp.renameTo(model)){temp.delete();throw IllegalStateException("Could not install downloaded model—please retry")}
+     if(!temp.renameTo(model)){temp.delete();throw IllegalStateException("Could not install bundled model")}
     }
     runOnUiThread{status.text="Running AI enhancement…";progressBar.progress=0}
     val enhanced=process(original,model)
