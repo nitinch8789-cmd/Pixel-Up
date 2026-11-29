@@ -26,6 +26,7 @@ class MainActivity:Activity(){
  private lateinit var enhance:Button
  private lateinit var save:Button
  private lateinit var compare:Button
+ private lateinit var progressBar:ProgressBar
  private var showingOriginal=false
  private var busy=false
  private val accent=Color.rgb(0,210,175)
@@ -46,6 +47,8 @@ class MainActivity:Activity(){
   root.addView(frame,LinearLayout.LayoutParams(-1,0,1f).apply{setMargins(0,0,0,16)})
   status=TextView(this).apply{text="Select a photo to begin";gravity=Gravity.CENTER;textSize=14f;setTextColor(Color.rgb(165,175,190));setPadding(0,0,0,16)}
   root.addView(status)
+  progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;visibility=View.GONE;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
+  root.addView(progressBar,LinearLayout.LayoutParams(-1,12).apply{setMargins(0,0,0,12)})
   val choose=Button(this).apply{text="Choose Photo";isAllCaps=false;textSize=16f;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);setOnClickListener{pickPhoto()}}
   root.addView(choose,LinearLayout.LayoutParams(-1,56).apply{setMargins(0,0,0,10)})
   enhance=Button(this).apply{text="✦  AI ENHANCE  (4×)";isAllCaps=false;textSize=17f;typeface=Typeface.DEFAULT_BOLD;backgroundTintList=android.content.res.ColorStateList.valueOf(accent);setTextColor(Color.BLACK);setOnClickListener{runEnhance()}}
@@ -76,11 +79,11 @@ class MainActivity:Activity(){
    ExifInterface.ORIENTATION_TRANSVERSE->{matrix.setRotate(270f);matrix.postScale(-1f,1f)}
   }
   source=if(matrix.isIdentity)decoded else Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true).also{decoded.recycle()}
-  source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;showingOriginal=false;save.isEnabled=false;compare.isEnabled=false;status.text="Photo ready—tap AI Enhance";enhance.isEnabled=true
+  source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;showingOriginal=false;save.isEnabled=false;compare.isEnabled=false;status.text="Photo ready—tap AI Enhance";progressBar.progress=0;progressBar.visibility=View.GONE;enhance.isEnabled=true
  }catch(e:Exception){status.text="Could not open photo: ${e.message}"}}}}
  private fun runEnhance(){
   val original=source?:run{status.text="Choose a photo first";return}
-  if(busy)return;busy=true;enhance.isEnabled=false;save.isEnabled=false;status.text="Preparing AI model…"
+  if(busy)return;busy=true;enhance.isEnabled=false;save.isEnabled=false;progressBar.visibility=View.VISIBLE;progressBar.isIndeterminate=false;progressBar.progress=0;status.text="Preparing AI model…"
   Thread{
    try{
     val model=File(filesDir,"realesrgan.onnx")
@@ -92,13 +95,13 @@ class MainActivity:Activity(){
      if(model.exists())model.delete()
      if(!temp.renameTo(model))throw IllegalStateException("Could not install downloaded model")
     }
-    runOnUiThread{status.text="Running AI enhancement…"}
+    runOnUiThread{status.text="Running AI enhancement…";progressBar.progress=0}
     val enhanced=process(original,model)
-    runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true;busy=false}
-   }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";enhance.isEnabled=true;busy=false}}
+    runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";progressBar.progress=100;save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true;busy=false}
+   }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";progressBar.progress=0;enhance.isEnabled=true;busy=false}}
   }.start()
  }
- private fun statusText(s:String){runOnUiThread{status.text=s}}
+ private fun statusText(s:String){runOnUiThread{status.text=s}}\n private fun progress(p:Int){runOnUiThread{progressBar.progress=p.coerceIn(0,100)}}
  private fun toggleCompare(){
   val original=source?:return; val enhanced=resultBitmap?:return
   showingOriginal=!showingOriginal;preview.setImageBitmap(if(showingOriginal)original else enhanced);compare.text=if(showingOriginal)"Show Enhanced" else "Compare Original";status.text=if(showingOriginal)"Original photo" else "Enhanced photo"
@@ -118,7 +121,7 @@ class MainActivity:Activity(){
    var completed=0
    for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
     completed++
-    if(completed==1 || completed%3==0) statusText("Enhancing tile $completed of $totalTiles…")
+    if(completed==1 || completed%1==0){statusText("Enhancing tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
     val buf=FloatBuffer.allocate(3*tile*tile)
     // Fill edge tiles by clamping to the image boundary.
     for(ch in 0..2) for(py in 0 until tile) for(px in 0 until tile){
