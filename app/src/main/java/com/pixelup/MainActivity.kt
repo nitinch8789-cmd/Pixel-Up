@@ -65,38 +65,38 @@ class MainActivity:Activity(){
  }
  private fun process(src:Bitmap,modelFile:File):Bitmap{
   val env=OrtEnvironment.getEnvironment()
-  val opts=OrtSession.SessionOptions()
-  opts.setIntraOpNumThreads(2)
+  val opts=OrtSession.SessionOptions().apply{setIntraOpNumThreads(2)}
   val session=env.createSession(modelFile.absolutePath,opts)
   try{
+   // Preserve aspect ratio and process the entire photo in square tiles.
    val scale=minOf(1f,512f/maxOf(src.width,src.height))
    val inputBitmap=if(scale<1f)Bitmap.createScaledBitmap(src,(src.width*scale).toInt().coerceAtLeast(1),(src.height*scale).toInt().coerceAtLeast(1),true) else src
-   val w=inputBitmap.width;val h=inputBitmap.height
+   val w=inputBitmap.width; val h=inputBitmap.height
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
-   val canvas=android.graphics.Canvas(out)
-   val patch=Bitmap.createScaledBitmap(inputBitmap,tile,tile,true)
-   val nchw=FloatBuffer.allocate(3*tile*tile)
-   for(channel in 0..2){
-    for(py in 0 until tile){
-     for(px in 0 until tile){
-      val pixel=patch.getPixel(px,py)
-      val component=when(channel){0->Color.red(pixel);1->Color.green(pixel);else->Color.blue(pixel)}
-      nchw.put(component.toFloat()/255f)
+   val inputName=session.inputNames.iterator().next()
+   for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
+    val buf=FloatBuffer.allocate(3*tile*tile)
+    // Fill edge tiles by clamping to the image boundary.
+    for(ch in 0..2) for(py in 0 until tile) for(px in 0 until tile){
+     val sx=(x0+px).coerceAtMost(w-1); val sy=(y0+py).coerceAtMost(h-1)
+     val pixel=inputBitmap.getPixel(sx,sy)
+     val v=when(ch){0->Color.red(pixel);1->Color.green(pixel);else->Color.blue(pixel)}
+     buf.put(v/255f)
+    }
+    buf.rewind()
+    val tensor=OnnxTensor.createTensor(env,buf,longArrayOf(1,3,tile.toLong(),tile.toLong()))
+    val result=session.run(mapOf(inputName to tensor))
+    try{
+     val data=result.get(0).value as Array<Array<Array<FloatArray>>>
+     val cw=minOf(tile,w-x0); val ch=minOf(tile,h-y0)
+     for(oy in 0 until ch*4) for(ox in 0 until cw*4){
+      val r=(data[0][0][oy][ox]*255f).toInt().coerceIn(0,255)
+      val g=(data[0][1][oy][ox]*255f).toInt().coerceIn(0,255)
+      val b=(data[0][2][oy][ox]*255f).toInt().coerceIn(0,255)
+      out.setPixel(x0*4+ox,y0*4+oy,Color.rgb(r,g,b))
      }
-    }
+    }finally{result.close();tensor.close()}
    }
-   nchw.rewind()
-   val tensor=OnnxTensor.createTensor(env,nchw,longArrayOf(1,3,tile.toLong(),tile.toLong()))
-   val res=session.run(mapOf(session.inputNames.iterator().next() to tensor))
-   try{
-    val data=res.get(0).value as Array<Array<Array<FloatArray>>>
-    for(oy in 0 until tile*4)for(ox in 0 until tile*4){
-     val r=(data[0][0][oy][ox]*255).toInt().coerceIn(0,255)
-     val g=(data[0][1][oy][ox]*255).toInt().coerceIn(0,255)
-     val b=(data[0][2][oy][ox]*255).toInt().coerceIn(0,255)
-     out.setPixel(ox,oy,Color.rgb(r,g,b))
-    }
-   }finally{res.close();tensor.close();patch.recycle()}
    if(inputBitmap!==src)inputBitmap.recycle()
    return out
   }finally{session.close();opts.close()}
