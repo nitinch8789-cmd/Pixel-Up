@@ -33,6 +33,8 @@ class MainActivity:Activity(){
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
  private val tile=128
+ private val overlap=16
+ private val patch=tile+overlap*2
  private val maxInputSide=768
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
@@ -125,27 +127,28 @@ class MainActivity:Activity(){
    for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
     completed++
     if(completed==1 || completed%1==0){statusText("Enhancing tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
-    val buf=FloatBuffer.allocate(3*tile*tile)
-    // Fill edge tiles by clamping to the image boundary.
-    for(ch in 0..2) for(py in 0 until tile) for(px in 0 until tile){
-     val sx=(x0+px).coerceAtMost(w-1); val sy=(y0+py).coerceAtMost(h-1)
+    val buf=FloatBuffer.allocate(3*patch*patch)
+    // Add overlapping context around each tile to reduce visible seams.
+    for(ch in 0..2) for(py in 0 until patch) for(px in 0 until patch){
+     val sx=(x0+px-overlap).coerceIn(0,w-1); val sy=(y0+py-overlap).coerceIn(0,h-1)
      val pixel=inputBitmap.getPixel(sx,sy)
      val v=when(ch){0->Color.red(pixel);1->Color.green(pixel);else->Color.blue(pixel)}
      buf.put(v/255f)
     }
     buf.rewind()
-    val tensor=OnnxTensor.createTensor(env,buf,longArrayOf(1,3,tile.toLong(),tile.toLong()))
+    val tensor=OnnxTensor.createTensor(env,buf,longArrayOf(1,3,patch.toLong(),patch.toLong()))
     val result=session.run(mapOf(inputName to tensor))
     try{
      val raw=result.get(0).value
      @Suppress("UNCHECKED_CAST")
      val data=raw as Array<Array<Array<FloatArray>>>
      val cw=minOf(tile,w-x0); val ch=minOf(tile,h-y0)
-     if(data.size<1 || data[0].size<3 || data[0][0].size<ch*4 || data[0][0][0].size<cw*4) throw IllegalStateException("AI model returned unexpected tile dimensions")
+     if(data.size<1 || data[0].size<3 || data[0][0].size<patch*4 || data[0][0][0].size<patch*4) throw IllegalStateException("AI model returned unexpected tile dimensions")
      for(oy in 0 until ch*4) for(ox in 0 until cw*4){
-      val r=(data[0][0][oy][ox]*255f).toInt().coerceIn(0,255)
-      val g=(data[0][1][oy][ox]*255f).toInt().coerceIn(0,255)
-      val b=(data[0][2][oy][ox]*255f).toInt().coerceIn(0,255)
+      val syOut=overlap*4+oy; val sxOut=overlap*4+ox
+      val r=(data[0][0][syOut][sxOut]*255f).toInt().coerceIn(0,255)
+      val g=(data[0][1][syOut][sxOut]*255f).toInt().coerceIn(0,255)
+      val b=(data[0][2][syOut][sxOut]*255f).toInt().coerceIn(0,255)
       out.setPixel(x0*4+ox,y0*4+oy,Color.rgb(r,g,b))
      }
     }finally{result.close();tensor.close()}
