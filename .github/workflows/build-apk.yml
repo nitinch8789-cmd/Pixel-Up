@@ -27,8 +27,9 @@ jobs:
       - name: Bundle offline AI model
         run: |
           mkdir -p app/src/main/assets
-          curl -L --fail --retry 3 --connect-timeout 20 -o app/src/main/assets/realesrgan.onnx https://assets.xlab.my/models/RealESRGAN_x4plus.onnx
-          test $(stat -c%s app/src/main/assets/realesrgan.onnx) -gt 1000000
+          curl -L --fail --retry 3 --connect-timeout 20 -o app/src/main/assets/realesrgan.onnx https://huggingface.co/qualcomm/Real-ESRGAN-x4plus/resolve/f89fb0c1c23895742aeab88a89a2b73c0c0343ca/Real-ESRGAN-x4plus.onnx
+          test $(stat -c%s app/src/main/assets/realesrgan.onnx) -gt 60000000
+          echo '4e1ae0e47f80d9f4aa2a317c24fde2cb3e49a5381eed6e1d509b4001a4b97ad2  app/src/main/assets/realesrgan.onnx' | sha256sum -c -
       - name: Build APK
         run: gradle assembleDebug
       - name: Upload APK
