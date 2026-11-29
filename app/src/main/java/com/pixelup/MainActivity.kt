@@ -27,6 +27,7 @@ class MainActivity:Activity(){
  private lateinit var save:Button
  private lateinit var compare:Button
  private var showingOriginal=false
+ private var busy=false
  private val accent=Color.rgb(0,210,175)
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
@@ -55,18 +56,31 @@ class MainActivity:Activity(){
   root.addView(compare,LinearLayout.LayoutParams(-1,54))
   setContentView(root)
  }
- private fun pickPhoto(){startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*"},10)}
+ private fun pickPhoto(){if(busy){status.text="Please wait for current processing to finish";return};startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*"},10)}
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==10&&resultCode==RESULT_OK){data?.data?.let{uri->try{
-  val decoded=contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it)}?:throw IllegalStateException("Image decode failed")
+  val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+  contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,bounds)}
+  if(bounds.outWidth<=0||bounds.outHeight<=0)throw IllegalStateException("Invalid image")
+  var sample=1;while(bounds.outWidth/sample>2048||bounds.outHeight/sample>2048)sample*=2
+  val opts=BitmapFactory.Options().apply{inSampleSize=sample;inPreferredConfig=Bitmap.Config.ARGB_8888}
+  val decoded=contentResolver.openInputStream(uri)?.use{BitmapFactory.decodeStream(it,null,opts)}?:throw IllegalStateException("Image decode failed")
   val orientation=contentResolver.openInputStream(uri)?.use{ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION,ExifInterface.ORIENTATION_NORMAL)}?:ExifInterface.ORIENTATION_NORMAL
   val matrix=Matrix()
-  when(orientation){ExifInterface.ORIENTATION_ROTATE_90->matrix.postRotate(90f);ExifInterface.ORIENTATION_ROTATE_180->matrix.postRotate(180f);ExifInterface.ORIENTATION_ROTATE_270->matrix.postRotate(270f);ExifInterface.ORIENTATION_FLIP_HORIZONTAL->matrix.postScale(-1f,1f);ExifInterface.ORIENTATION_FLIP_VERTICAL->matrix.postScale(1f,-1f)}
+  when(orientation){
+   ExifInterface.ORIENTATION_ROTATE_90->matrix.postRotate(90f)
+   ExifInterface.ORIENTATION_ROTATE_180->matrix.postRotate(180f)
+   ExifInterface.ORIENTATION_ROTATE_270->matrix.postRotate(270f)
+   ExifInterface.ORIENTATION_FLIP_HORIZONTAL->matrix.setScale(-1f,1f)
+   ExifInterface.ORIENTATION_FLIP_VERTICAL->matrix.setScale(1f,-1f)
+   ExifInterface.ORIENTATION_TRANSPOSE->{matrix.setRotate(90f);matrix.postScale(-1f,1f)}
+   ExifInterface.ORIENTATION_TRANSVERSE->{matrix.setRotate(270f);matrix.postScale(-1f,1f)}
+  }
   source=if(matrix.isIdentity)decoded else Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true).also{decoded.recycle()}
   source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;showingOriginal=false;save.isEnabled=false;compare.isEnabled=false;status.text="Photo ready—tap AI Enhance";enhance.isEnabled=true
  }catch(e:Exception){status.text="Could not open photo: ${e.message}"}}}}
  private fun runEnhance(){
   val original=source?:run{status.text="Choose a photo first";return}
-  enhance.isEnabled=false;save.isEnabled=false;status.text="Preparing AI model…"
+  if(busy)return;busy=true;enhance.isEnabled=false;save.isEnabled=false;status.text="Preparing AI model…"
   Thread{
    try{
     val model=File(filesDir,"realesrgan.onnx")
@@ -80,8 +94,8 @@ class MainActivity:Activity(){
     }
     runOnUiThread{status.text="Running AI enhancement…"}
     val enhanced=process(original,model)
-    runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true}
-   }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";enhance.isEnabled=true}}
+    runOnUiThread{resultBitmap=enhanced;showingOriginal=false;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;compare.isEnabled=true;compare.text="Compare Original";enhance.isEnabled=true;busy=false}
+   }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";enhance.isEnabled=true;busy=false}}
   }.start()
  }
  private fun statusText(s:String){runOnUiThread{status.text=s}}
