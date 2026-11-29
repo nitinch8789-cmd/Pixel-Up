@@ -82,9 +82,6 @@ class MainActivity:Activity(){
      val cw=minOf(tile,w-x);val ch=minOf(tile,h-y)
      val patch=Bitmap.createBitmap(tile,tile,Bitmap.Config.ARGB_8888)
      android.graphics.Canvas(patch).drawBitmap(inputBitmap,android.graphics.Rect(x,y,x+cw,y+ch),android.graphics.Rect(0,0,tile,tile),android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-     val buf=FloatBuffer.allocate(3*tile*tile)
-     for(py in 0 until tile)for(px in 0 until tile){val c=patch.getPixel(px,py);buf.put(((Color.red(c)/255f)));buf.put(((Color.green(c)/255f)));buf.put(((Color.blue(c)/255f))}
-     buf.rewind()
      val nchw=FloatBuffer.allocate(3*tile*tile)
      for(channel in 0..2)for(py in 0 until tile)for(px in 0 until tile){val c=patch.getPixel(px,py);nchw.put((if(channel==0)Color.red(c) else if(channel==1)Color.green(c) else Color.blue(c))/255f)}
      nchw.rewind()
