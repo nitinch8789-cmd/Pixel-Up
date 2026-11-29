@@ -82,6 +82,7 @@ class MainActivity:Activity(){
    ExifInterface.ORIENTATION_TRANSVERSE->{matrix.setRotate(270f);matrix.postScale(-1f,1f)}
   }
   source=if(matrix.isIdentity)decoded else Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true).also{decoded.recycle()}
+  resultBitmap?.let{if(!it.isRecycled)it.recycle()};resultBitmap=null
   source?.let{preview.setImageBitmap(it)};empty.visibility=View.GONE;resultBitmap=null;showingOriginal=false;save.isEnabled=false;compare.isEnabled=false;status.text="Photo ready—tap AI Enhance";progressBar.progress=0;progressBar.visibility=View.GONE;enhance.isEnabled=true
  }catch(e:Exception){status.text="Could not open photo: ${e.message}"}}}}
  private fun runEnhance(){
@@ -167,10 +168,10 @@ class MainActivity:Activity(){
  private fun saveImage(){
   val b=resultBitmap?:run{status.text="Enhance a photo first";return}
   try{
-   val values=android.content.ContentValues().apply{put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"PixelUp_AI_${System.currentTimeMillis()}.png");put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png")}
+   val values=android.content.ContentValues().apply{put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"PixelUp_AI_${System.currentTimeMillis()}.jpg");put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/jpeg")}
    val uri=contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:return
-   contentResolver.openOutputStream(uri)?.use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
-   status.text="Saved enhanced image ✓"
+   contentResolver.openOutputStream(uri)?.use{b.compress(Bitmap.CompressFormat.JPEG,95,it)}
+   status.text="Saved enhanced image ✓ (JPEG, quality 95)"
   }catch(e:Exception){status.text="Save failed: ${e.message}"}
  }
 }
