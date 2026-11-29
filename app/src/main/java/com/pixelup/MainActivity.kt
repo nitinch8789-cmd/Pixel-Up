@@ -90,7 +90,9 @@ class MainActivity:Activity(){
     if(!model.exists() || model.length()<1_000_000L){
      statusText("Downloading AI model…")
      val temp=File(filesDir,"realesrgan.tmp")
-     URL(modelUrl).openStream().use{input->temp.outputStream().use{out->input.copyTo(out)}}
+     val connection=URL(modelUrl).openConnection().apply{connectTimeout=20000;readTimeout=60000}
+     val length=contentLengthLong
+     getInputStream().use{input->temp.outputStream().use{out->val buf=ByteArray(8192);var count=0L;while(true){val n=input.read(buf);if(n<0)break;out.write(buf,0,n);count+=n;if(length>0)progress((count*100/length).toInt())}}}
      if(temp.length()<1_000_000L) throw IllegalStateException("Model download appears incomplete")
      if(model.exists())model.delete()
      if(!temp.renameTo(model))throw IllegalStateException("Could not install downloaded model")
@@ -101,7 +103,8 @@ class MainActivity:Activity(){
    }catch(e:Exception){runOnUiThread{status.text="Enhance failed: ${e.message}";progressBar.progress=0;enhance.isEnabled=true;busy=false}}
   }.start()
  }
- private fun statusText(s:String){runOnUiThread{status.text=s}}\n private fun progress(p:Int){runOnUiThread{progressBar.progress=p.coerceIn(0,100)}}
+ private fun statusText(s:String){runOnUiThread{status.text=s}}
+ private fun progress(p:Int){runOnUiThread{progressBar.progress=p.coerceIn(0,100)}}
  private fun toggleCompare(){
   val original=source?:return; val enhanced=resultBitmap?:return
   showingOriginal=!showingOriginal;preview.setImageBitmap(if(showingOriginal)original else enhanced);compare.text=if(showingOriginal)"Show Enhanced" else "Compare Original";status.text=if(showingOriginal)"Original photo" else "Enhanced photo"
