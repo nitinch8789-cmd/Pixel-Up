@@ -29,6 +29,7 @@ class MainActivity:Activity(){
  private val bg=Color.rgb(12,15,22)
  private val modelUrl="https://assets.xlab.my/models/RealESRGAN_x4plus.onnx"
  private val tile=128
+ private val maxInputSide=768
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
   val root=LinearLayout(this).apply{orientation=1;setPadding(20,22,20,24);setBackgroundColor(bg)}
@@ -90,7 +91,11 @@ class MainActivity:Activity(){
    val w=inputBitmap.width; val h=inputBitmap.height
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
    val inputName=session.inputNames.iterator().next()
+   val totalTiles=((w+tile-1)/tile)*((h+tile-1)/tile)
+   var completed=0
    for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
+    completed++
+    if(completed==1 || completed%3==0) statusText("Enhancing tile $completed of $totalTiles…")
     val buf=FloatBuffer.allocate(3*tile*tile)
     // Fill edge tiles by clamping to the image boundary.
     for(ch in 0..2) for(py in 0 until tile) for(px in 0 until tile){
@@ -103,8 +108,11 @@ class MainActivity:Activity(){
     val tensor=OnnxTensor.createTensor(env,buf,longArrayOf(1,3,tile.toLong(),tile.toLong()))
     val result=session.run(mapOf(inputName to tensor))
     try{
-     val data=result.get(0).value as Array<Array<Array<FloatArray>>>
+     val raw=result.get(0).value
+     @Suppress("UNCHECKED_CAST")
+     val data=raw as Array<Array<Array<FloatArray>>>
      val cw=minOf(tile,w-x0); val ch=minOf(tile,h-y0)
+     if(data.size<1 || data[0].size<3 || data[0][0].size<ch*4 || data[0][0][0].size<cw*4) throw IllegalStateException("AI model returned unexpected tile dimensions")
      for(oy in 0 until ch*4) for(ox in 0 until cw*4){
       val r=(data[0][0][oy][ox]*255f).toInt().coerceIn(0,255)
       val g=(data[0][1][oy][ox]*255f).toInt().coerceIn(0,255)
@@ -113,6 +121,7 @@ class MainActivity:Activity(){
      }
     }finally{result.close();tensor.close()}
    }
+   statusText("Finishing enhanced image…")
    if(inputBitmap!==src)inputBitmap.recycle()
    return out
   }finally{session.close();opts.close()}
