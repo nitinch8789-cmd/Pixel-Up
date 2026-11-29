@@ -39,29 +39,35 @@ class MainActivity:Activity(){
  private val maxInputSide=768
  override fun onCreate(savedInstanceState:Bundle?){
   super.onCreate(savedInstanceState)
-  val root=LinearLayout(this).apply{orientation=1;setPadding(20,22,20,24);setBackgroundColor(bg)}
-  root.addView(TextView(this).apply{text="PIXEL-UP ✦";textSize=30f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.WHITE)})
-  root.addView(TextView(this).apply{text="AI PHOTO ENHANCER";textSize=12f;letterSpacing=2f;setTextColor(accent);setPadding(0,4,0,20)})
-  val frame=FrameLayout(this).apply{setBackgroundColor(Color.rgb(24,29,39))}
-  preview=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER}
+  window.statusBarColor=Color.rgb(8,10,15);window.navigationBarColor=Color.rgb(8,10,15)
+  val root=LinearLayout(this).apply{orientation=1;setPadding(18,18,18,18);setBackgroundColor(Color.rgb(8,10,15))}
+  val header=LinearLayout(this).apply{orientation=1;setPadding(4,8,4,18)}
+  header.addView(TextView(this).apply{text="PIXEL-UP";textSize=27f;letterSpacing=1.1f;typeface=Typeface.DEFAULT_BOLD;setTextColor(Color.WHITE)})
+  header.addView(TextView(this).apply{text="AI PHOTO RESTORATION";textSize=11f;letterSpacing=2f;setTextColor(accent);setPadding(0,5,0,0)})
+  root.addView(header)
+  val frame=FrameLayout(this).apply{background=rounded(Color.rgb(20,24,33),24)}
+  preview=ImageView(this).apply{scaleType=ImageView.ScaleType.FIT_CENTER;setPadding(8,8,8,8)}
   frame.addView(preview,FrameLayout.LayoutParams(-1,-1))
-  empty=TextView(this).apply{text="✦\n\nChoose a photo\nto enhance";gravity=Gravity.CENTER;textSize=18f;setTextColor(Color.rgb(160,174,190))}
+  empty=TextView(this).apply{text="✦\n\nSELECT AN IMAGE\n\nRestore details, sharpness\nand resolution with AI";gravity=Gravity.CENTER;textSize=16f;letterSpacing=.04f;setTextColor(Color.rgb(175,185,200))}
   frame.addView(empty,FrameLayout.LayoutParams(-1,-1))
   root.addView(frame,LinearLayout.LayoutParams(-1,0,1f).apply{setMargins(0,0,0,16)})
-  status=TextView(this).apply{text="Select a photo to begin";gravity=Gravity.CENTER;textSize=14f;setTextColor(Color.rgb(165,175,190));setPadding(0,0,0,16)}
+  status=TextView(this).apply{text="Ready for your photo";gravity=Gravity.CENTER;textSize=13f;setTextColor(Color.rgb(170,180,195));setPadding(4,8,4,12)}
   root.addView(status)
   progressBar=ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply{max=100;progress=0;visibility=View.GONE;progressTintList=android.content.res.ColorStateList.valueOf(accent)}
-  root.addView(progressBar,LinearLayout.LayoutParams(-1,12).apply{setMargins(0,0,0,12)})
-  val choose=Button(this).apply{text="Choose Photo";isAllCaps=false;textSize=16f;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);setOnClickListener{pickPhoto()}}
-  root.addView(choose,LinearLayout.LayoutParams(-1,56).apply{setMargins(0,0,0,10)})
-  enhance=Button(this).apply{text="✦  AI ENHANCE  (4×)";isAllCaps=false;textSize=17f;typeface=Typeface.DEFAULT_BOLD;backgroundTintList=android.content.res.ColorStateList.valueOf(accent);setTextColor(Color.BLACK);setOnClickListener{runEnhance()}}
-  root.addView(enhance,LinearLayout.LayoutParams(-1,60).apply{setMargins(0,0,0,10)})
-  save=Button(this).apply{text="Save Enhanced Photo";isAllCaps=false;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{saveImage()}}
-  root.addView(save,LinearLayout.LayoutParams(-1,54).apply{setMargins(0,0,0,8)})
-  compare=Button(this).apply{text="Compare Original";isAllCaps=false;backgroundTintList=android.content.res.ColorStateList.valueOf(Color.rgb(39,48,61));setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{toggleCompare()}}
-  root.addView(compare,LinearLayout.LayoutParams(-1,54))
+  root.addView(progressBar,LinearLayout.LayoutParams(-1,6).apply{setMargins(2,0,2,12)})
+  val choose=Button(this).apply{text="＋   Choose photo";isAllCaps=false;textSize=15f;background=rounded(Color.rgb(32,39,51),16);backgroundTintList=null;setTextColor(Color.WHITE);setOnClickListener{pickPhoto()}}
+  root.addView(choose,LinearLayout.LayoutParams(-1,54).apply{setMargins(0,0,0,10)})
+  enhance=Button(this).apply{text="✦   AI ENHANCE  ·  4×";isAllCaps=false;textSize=16f;typeface=Typeface.DEFAULT_BOLD;background=rounded(accent,16);backgroundTintList=null;setTextColor(Color.rgb(5,16,18));setOnClickListener{runEnhance()}}
+  root.addView(enhance,LinearLayout.LayoutParams(-1,58).apply{setMargins(0,0,0,10)})
+  val actions=LinearLayout(this).apply{orientation=0}
+  save=Button(this).apply{text="Save image";isAllCaps=false;textSize=14f;background=rounded(Color.rgb(32,39,51),14);backgroundTintList=null;setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{saveImage()}}
+  actions.addView(save,LinearLayout.LayoutParams(0,52,1f).apply{setMargins(0,0,5,0)})
+  compare=Button(this).apply{text="Compare";isAllCaps=false;textSize=14f;background=rounded(Color.rgb(32,39,51),14);backgroundTintList=null;setTextColor(Color.WHITE);isEnabled=false;setOnClickListener{toggleCompare()}}
+  actions.addView(compare,LinearLayout.LayoutParams(0,52,1f).apply{setMargins(5,0,0,0)})
+  root.addView(actions)
   setContentView(root)
  }
+ private fun rounded(color:Int,radiusDp:Int):android.graphics.drawable.GradientDrawable=android.graphics.drawable.GradientDrawable().apply{setColor(color);cornerRadius=radiusDp.toFloat()*resources.displayMetrics.density}
  private fun pickPhoto(){if(busy){status.text="Please wait for current processing to finish";return};startActivityForResult(Intent(Intent.ACTION_GET_CONTENT).apply{type="image/*"},10)}
  override fun onActivityResult(requestCode:Int,resultCode:Int,data:Intent?){super.onActivityResult(requestCode,resultCode,data);if(requestCode==10&&resultCode==RESULT_OK){data?.data?.let{uri->try{
   val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
@@ -130,7 +136,7 @@ class MainActivity:Activity(){
    var completed=0
    for(y0 in 0 until h step tile) for(x0 in 0 until w step tile){
     completed++
-    if(completed==1 || completed%1==0){statusText("AI reconstruction: tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
+    if(true){statusText("AI reconstruction: tile $completed of $totalTiles • ${(completed*100/totalTiles)}%");progress(completed*100/totalTiles)}
     val buf=FloatBuffer.allocate(3*patch*patch)
     // Add overlapping context around each tile to reduce visible seams.
     for(ch in 0..2) for(py in 0 until patch) for(px in 0 until patch){
