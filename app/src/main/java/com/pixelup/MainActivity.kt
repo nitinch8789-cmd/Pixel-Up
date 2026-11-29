@@ -56,9 +56,7 @@ class MainActivity:Activity(){
   Thread{
    try{
     val model=File(filesDir,"realesrgan.onnx")
-    if(!model.exists()){
-     URL(modelUrl).openStream().use{input->model.outputStream().use{out->input.copyTo(out)}}
-    }
+    if(!model.exists()) URL(modelUrl).openStream().use{input->model.outputStream().use{out->input.copyTo(out)}}
     runOnUiThread{status.text="Running AI enhancement…"}
     val enhanced=process(original,model)
     runOnUiThread{resultBitmap=enhanced;preview.setImageBitmap(enhanced);status.text="AI enhancement finished • 4×";save.isEnabled=true;enhance.isEnabled=true}
@@ -71,36 +69,45 @@ class MainActivity:Activity(){
   opts.setIntraOpNumThreads(2)
   val session=env.createSession(modelFile.absolutePath,opts)
   try{
-   val scale= minOf(1f,1000f/maxOf(src.width,src.height))
+   val scale=minOf(1f,512f/maxOf(src.width,src.height))
    val inputBitmap=if(scale<1f)Bitmap.createScaledBitmap(src,(src.width*scale).toInt().coerceAtLeast(1),(src.height*scale).toInt().coerceAtLeast(1),true) else src
    val w=inputBitmap.width;val h=inputBitmap.height
    val out=Bitmap.createBitmap(w*4,h*4,Bitmap.Config.ARGB_8888)
    val canvas=android.graphics.Canvas(out)
-   var y=0
-   while(y<h){var x=0
-    while(x<w){
-     val cw=minOf(tile,w-x);val ch=minOf(tile,h-y)
-     val patch=Bitmap.createBitmap(tile,tile,Bitmap.Config.ARGB_8888)
-     android.graphics.Canvas(patch).drawBitmap(inputBitmap,android.graphics.Rect(x,y,x+cw,y+ch),android.graphics.Rect(0,0,tile,tile),android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
-     val nchw=FloatBuffer.allocate(3*tile*tile)
-     for(channel in 0..2)for(py in 0 until tile)for(px in 0 until tile){val c=patch.getPixel(px,py);nchw.put((if(channel==0)Color.red(c) else if(channel==1)Color.green(c) else Color.blue(c))/255f)}
-     nchw.rewind()
-     val tensor=OnnxTensor.createTensor(env,nchw,longArrayOf(1,3,tile.toLong(),tile.toLong()))
-     val res=session.run(mapOf(session.inputNames.iterator().next() to tensor))
-     val data=(res.get(0).value as Array<Array<Array<FloatArray>>>)[0]
-     val tileOut=Bitmap.createBitmap(tile*4,tile*4,Bitmap.Config.ARGB_8888)
-     for(oy in 0 until tile*4)for(ox in 0 until tile*4){val r=(data[0][oy][ox]*255).toInt().coerceIn(0,255);val g=(data[1][oy][ox]*255).toInt().coerceIn(0,255);val b=(data[2][oy][ox]*255).toInt().coerceIn(0,255);tileOut.setPixel(ox,oy,Color.rgb(r,g,b))}
-     canvas.drawBitmap(tileOut,null,android.graphics.Rect(x*4,y*4,(x+cw)*4,(y+ch)*4),null)
-     res.close();tensor.close();patch.recycle();tileOut.recycle()
-     x+=tile
-    };y+=tile
+   val patch=Bitmap.createScaledBitmap(inputBitmap,tile,tile,true)
+   val nchw=FloatBuffer.allocate(3*tile*tile)
+   for(channel in 0..2){
+    for(py in 0 until tile){
+     for(px in 0 until tile){
+      val pixel=patch.getPixel(px,py)
+      val component=when(channel){0->Color.red(pixel);1->Color.green(pixel);else->Color.blue(pixel)}
+      nchw.put(component.toFloat()/255f)
+     }
+    }
    }
+   nchw.rewind()
+   val tensor=OnnxTensor.createTensor(env,nchw,longArrayOf(1,3,tile.toLong(),tile.toLong()))
+   val res=session.run(mapOf(session.inputNames.iterator().next() to tensor))
+   try{
+    val data=res.get(0).value as Array<Array<Array<FloatArray>>>
+    for(oy in 0 until tile*4)for(ox in 0 until tile*4){
+     val r=(data[0][0][oy][ox]*255).toInt().coerceIn(0,255)
+     val g=(data[0][1][oy][ox]*255).toInt().coerceIn(0,255)
+     val b=(data[0][2][oy][ox]*255).toInt().coerceIn(0,255)
+     out.setPixel(ox,oy,Color.rgb(r,g,b))
+    }
+   }finally{res.close();tensor.close();patch.recycle()}
    if(inputBitmap!==src)inputBitmap.recycle()
    return out
   }finally{session.close();opts.close()}
  }
  private fun saveImage(){
   val b=resultBitmap?:run{status.text="Enhance a photo first";return}
-  try{val values=android.content.ContentValues().apply{put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"PixelUp_AI_${System.currentTimeMillis()}.png");put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png")};val uri=contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:return;contentResolver.openOutputStream(uri)?.use{b.compress(Bitmap.CompressFormat.PNG,100,it)};status.text="Saved enhanced image ✓"}catch(e:Exception){status.text="Save failed: ${e.message}"}
+  try{
+   val values=android.content.ContentValues().apply{put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,"PixelUp_AI_${System.currentTimeMillis()}.png");put(android.provider.MediaStore.Images.Media.MIME_TYPE,"image/png")}
+   val uri=contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI,values)?:return
+   contentResolver.openOutputStream(uri)?.use{b.compress(Bitmap.CompressFormat.PNG,100,it)}
+   status.text="Saved enhanced image ✓"
+  }catch(e:Exception){status.text="Save failed: ${e.message}"}
  }
 }
